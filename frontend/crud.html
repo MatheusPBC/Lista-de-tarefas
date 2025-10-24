@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CRUD de Tarefas</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap');
+
+        :root {
+            --primary-color: #6a11cb;
+            --secondary-color: #2575fc;
+            --accent-color: #ff4b2b;
+            --text-color: #ffffff;
+            --bg-color: #121212;
+            --priority-high: #dc3545;
+            --priority-medium: #ffc107;
+            --priority-low: #28a745;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body { font-family: 'Poppins', sans-serif; background: linear-gradient(45deg, var(--primary-color), var(--secondary-color)); color: var(--text-color); padding: 2rem; }
+        .container { max-width: 800px; margin: 0 auto; padding: 2rem; background: rgba(0, 0, 0, 0.2); border-radius: 15px; backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37); }
+
+        h1, h2 { text-align: center; margin-bottom: 1.5rem; text-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+        h1 { font-size: 2.5rem; }
+        h2 { font-size: 2rem; border-top: 1px solid rgba(255,255,255,0.2); padding-top: 1.5rem; }
+
+        form { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 2rem; }
+        #task-name, #task-description { grid-column: 1 / -1; }
+        input[type="text"], textarea, select, input[type="date"], input[type="search"] { padding: 1rem; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 8px; font-size: 1rem; background: rgba(255, 255, 255, 0.1); color: var(--text-color); transition: border-color 0.3s, box-shadow 0.3s; width: 100%; }
+        select, input[type="date"] { color-scheme: dark; }
+        select { appearance: none; background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23ffffff%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22/%3E%3C/svg%3E'); background-repeat: no-repeat; background-position: right 1rem center; background-size: .65em auto; }
+        select option { background-color: #333; }
+        input[type="text"]::placeholder, textarea::placeholder, input[type="search"]::placeholder { color: rgba(255, 255, 255, 0.7); }
+        input[type="text"]:focus, textarea:focus, select:focus, input[type="date"]:focus, input[type="search"]:focus { outline: none; border-color: var(--accent-color); box-shadow: 0 0 10px rgba(255, 75, 43, 0.5); }
+
+        button[type="submit"] { grid-column: 1 / -1; padding: 1rem 1.5rem; border: none; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; transition: transform 0.3s ease, background-color 0.3s ease; color: var(--text-color); background-color: var(--accent-color); }
+        button[type="submit"]:hover { background-color: #ff6a4b; transform: translateY(-2px); }
+
+        .controls { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+        #search-task { max-width: 250px; }
+        .filters { display: flex; justify-content: center; gap: 1rem; }
+        .filters button { background-color: rgba(255,255,255,0.1); padding: 0.5rem 1rem; border-radius: 8px; border:none; font-size: 1rem; font-weight: 600; }
+        .filters button.active { background-color: var(--accent-color); }
+
+        ul { list-style: none; padding: 0; }
+
+        li { background: rgba(255, 255, 255, 0.1); padding: 1.5rem; border-radius: 8px; margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center; border-left: 5px solid transparent; transition: transform 0.3s ease, background 0.3s ease, border-left-color 0.3s ease; cursor: grab; }
+        li:hover { transform: translateY(-5px); }
+        li.completed { background: rgba(0, 0, 0, 0.3); }
+        li.completed .content strong, li.completed .content p { text-decoration: line-through; color: rgba(255,255,255,0.5); }
+        li.overdue { border-left-color: var(--priority-high); }
+        .sortable-ghost { opacity: 0.4; background: var(--secondary-color); }
+
+        .task-info { display: flex; align-items: center; gap: 1rem; flex-grow: 1; }
+        .task-info input[type="checkbox"] { width: 20px; height: 20px; cursor: pointer; }
+        .content { flex-grow: 1; }
+        .content > * { outline-color: var(--accent-color); }
+        .actions { display: flex; gap: 0.5rem; align-items: center; }
+
+        li strong { display: block; font-size: 1.2rem; margin-bottom: 0.25rem; cursor: text; }
+        li p { color: rgba(255, 255, 255, 0.8); font-size: 0.9rem; cursor: text; }
+        .due-date { font-size: 0.8rem; color: rgba(255,255,255,0.6); }
+
+        .priority-tag { font-size: 0.8rem; padding: 0.2rem 0.6rem; border-radius: 10px; color: #111; font-weight: 600; margin-left: auto; }
+        .priority-tag.Alta { background-color: var(--priority-high); }
+        .priority-tag.Média { background-color: var(--priority-medium); }
+        .priority-tag.Baixa { background-color: var(--priority-low); }
+
+        .actions button { padding: 0.5rem 1rem; font-size: 0.9rem; }
+        .delete { background-color: var(--danger-color); }
+        .delete:hover { background-color: #e84a59; }
+
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Lista de Tarefas</h1>
+
+        <form id="task-form">
+            <h2>Adicionar Nova Tarefa</h2>
+            <input type="text" id="task-name" placeholder="Nome da tarefa" required>
+            <textarea id="task-description" placeholder="Descrição da tarefa" rows="3"></textarea>
+            <select id="task-priority">
+                <option value="Baixa">Baixa</option>
+                <option value="Média" selected>Média</option>
+                <option value="Alta">Alta</option>
+            </select>
+            <input type="date" id="task-due-date">
+            <button type="submit">Adicionar Tarefa</button>
+        </form>
+
+        <h2>Tarefas Cadastradas</h2>
+        <div class="controls">
+            <input type="search" id="search-task" placeholder="Buscar tarefa...">
+            <div class="filters">
+                <button id="filter-all" class="active">Todas</button>
+                <button id="filter-active">Ativas</button>
+                <button id="filter-completed">Concluídas</button>
+            </div>
+        </div>
+        <ul id="task-list"></ul>
+    </div>
+
+    <script>
+        const apiUrl = 'http://localhost:8000/tasks';
+        const form = document.getElementById('task-form');
+        const taskNameInput = document.getElementById('task-name');
+        const taskDescriptionInput = document.getElementById('task-description');
+        const taskPriorityInput = document.getElementById('task-priority');
+        const taskDueDateInput = document.getElementById('task-due-date');
+        const taskList = document.getElementById('task-list');
+        const searchInput = document.getElementById('search-task');
+
+        let allTasks = [];
+        let currentFilter = 'all';
+        let searchTerm = '';
+        let sortable = null;
+
+        function initSortable() {
+            if (sortable) {
+                sortable.destroy();
+            }
+            sortable = new Sortable(taskList, {
+                animation: 150,
+                ghostClass: 'sortable-ghost',
+            });
+        }
+
+        function renderTasks() {
+            let tasksToRender = [...allTasks];
+
+            if (currentFilter === 'active') tasksToRender = tasksToRender.filter(t => !t.completed);
+            else if (currentFilter === 'completed') tasksToRender = tasksToRender.filter(t => t.completed);
+
+            if (searchTerm) {
+                tasksToRender = tasksToRender.filter(t => 
+                    t.name.toLowerCase().includes(searchTerm) || 
+                    (t.description && t.description.toLowerCase().includes(searchTerm))
+                );
+            }
+
+            taskList.innerHTML = '';
+            if (tasksToRender.length === 0) {
+                taskList.innerHTML = '<li style="justify-content: center;">Nenhuma tarefa encontrada.</li>';
+                return;
+            }
+
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            tasksToRender.forEach(task => {
+                const li = document.createElement('li');
+                if (task.completed) li.classList.add('completed');
+
+                const dueDate = task.due_date ? new Date(task.due_date) : null;
+                if (dueDate && dueDate < today && !task.completed) li.classList.add('overdue');
+
+                const formattedDate = dueDate ? new Date(dueDate.getTime() + dueDate.getTimezoneOffset() * 60000).toLocaleDateString() : 'Sem data';
+
+                li.innerHTML = `
+                    <div class="task-info">
+                        <input type="checkbox" onchange="toggleTask(${task.id})" ${task.completed ? 'checked' : ''}>
+                        <div class="content">
+                            <strong contenteditable="true" data-task-id="${task.id}" data-field="name" onkeydown="handleEdit(event)" onblur="updateTaskField(event)">${task.name}</strong>
+                            <p contenteditable="true" data-task-id="${task.id}" data-field="description" onkeydown="handleEdit(event)" onblur="updateTaskField(event)">${task.description || ''}</p>
+                            <div class="due-date">Vencimento: ${formattedDate}</div>
+                        </div>
+                    </div>
+                    <div class="actions">
+                        <span class="priority-tag ${task.priority}">${task.priority}</span>
+                        <button class="delete" onclick="deleteTask(${task.id})">Deletar</button>
+                    </div>
+                `;
+                taskList.appendChild(li);
+            });
+            
+            initSortable();
+        }
+
+        async function getTasks() {
+            try {
+                const response = await fetch(apiUrl);
+                if (!response.ok) throw new Error('Erro ao buscar tarefas.');
+                allTasks = await response.json();
+                renderTasks();
+            } catch (error) {
+                console.error('Erro:', error);
+                taskList.innerHTML = '<li style="justify-content: center;">Não foi possível carregar as tarefas. Verifique se a API está rodando.</li>';
+            }
+        }
+
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            
+            const name = taskNameInput.value;
+            const description = taskDescriptionInput.value;
+            const priority = taskPriorityInput.value;
+            const due_date = taskDueDateInput.value || null;
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, description, priority, due_date }),
+                });
+
+                if (!response.ok) throw new Error(await response.text());
+
+                form.reset();
+                await getTasks();
+
+            } catch (error) {
+                console.error('Erro ao salvar:', error);
+                alert(`Erro ao salvar tarefa: ${error.message}`);
+            }
+        });
+
+        function handleEdit(event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                event.target.blur();
+            }
+        }
+
+        async function updateTaskField(event) {
+            const element = event.target;
+            const id = element.getAttribute('data-task-id');
+            const field = element.getAttribute('data-field');
+            const value = element.innerText;
+
+            const task = allTasks.find(t => t.id == id);
+            if (!task || task[field] === value) return;
+
+            const updatedTask = { ...task, [field]: value };
+
+            try {
+                const response = await fetch(`${apiUrl}/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(updatedTask),
+                });
+
+                if (!response.ok) throw new Error(await response.text());
+                
+                task[field] = value;
+                element.blur();
+
+            } catch (error) {
+                console.error('Erro ao atualizar:', error);
+                alert(`Erro ao atualizar tarefa: ${error.message}`);
+                element.innerText = task[field];
+            }
+        }
+
+        async function toggleTask(id) {
+            try {
+                const response = await fetch(`${apiUrl}/${id}/toggle`, { method: 'PATCH' });
+                if (!response.ok) throw new Error('Erro ao atualizar a tarefa.');
+                const task = allTasks.find(t => t.id === id);
+                if(task) task.completed = !task.completed;
+                renderTasks();
+            } catch (error) {
+                console.error('Erro ao alternar status:', error);
+                alert(`Erro ao atualizar tarefa: ${error.message}`);
+            }
+        }
+
+        async function deleteTask(id) {
+            if (!confirm('Tem certeza que deseja deletar esta tarefa?')) return;
+
+            try {
+                const response = await fetch(`${apiUrl}/${id}`, { method: 'DELETE' });
+                if (!response.ok) throw new Error(await response.text());
+                await getTasks();
+            } catch (error) {
+                console.error('Erro ao deletar:', error);
+                alert(`Erro ao deletar tarefa: ${error.message}`);
+            }
+        }
+
+        // Controles
+        searchInput.addEventListener('input', (e) => {
+            searchTerm = e.target.value.toLowerCase();
+            renderTasks();
+        });
+
+        document.getElementById('filter-all').addEventListener('click', () => {
+            currentFilter = 'all';
+            document.querySelectorAll('.filters button').forEach(btn => btn.classList.remove('active'));
+            document.getElementById('filter-all').classList.add('active');
+            renderTasks();
+        });
+
+        document.getElementById('filter-active').addEventListener('click', () => {
+            currentFilter = 'active';
+            document.querySelectorAll('.filters button').forEach(btn => btn.classList.remove('active'));
+            document.getElementById('filter-active').classList.add('active');
+            renderTasks();
+        });
+
+        document.getElementById('filter-completed').addEventListener('click', () => {
+            currentFilter = 'completed';
+            document.querySelectorAll('.filters button').forEach(btn => btn.classList.remove('active'));
+            document.getElementById('filter-completed').classList.add('active');
+            renderTasks();
+        });
+
+        document.addEventListener('DOMContentLoaded', getTasks);
+    </script>
+
+</body>
+</html>
